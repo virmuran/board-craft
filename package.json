@@ -1,0 +1,17 @@
+{
+  "name": "board-craft",
+  "version": "0.1.0",
+  "private": true,
+  "description": "弈坊 - 经典棋牌游戏教学与AI对战平台",
+  "workspaces": [
+    "packages/core",
+    "packages/desktop"
+  ],
+  "scripts": {
+    "dev:desktop": "npm run dev -w packages/desktop",
+    "build:desktop": "npm run build -w packages/desktop",
+    "typecheck": "npm run typecheck -w packages/core && npm run typecheck -w packages/desktop"
+  },
+  "author": "沐然",
+  "license": "AGPL-3.0"
+}

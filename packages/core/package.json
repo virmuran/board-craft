@@ -1,0 +1,14 @@
+{
+  "name": "@board-craft/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game logic layer - framework agnostic",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

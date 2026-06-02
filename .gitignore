@@ -1,0 +1,8 @@
+node_modules/
+dist/
+electron-dist/
+.electron-out/
+.board-craft-electron/
+.workbuddy/
+*.js.map
+test-*.ts
