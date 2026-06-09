@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo } from 'react';
 import type { Card, DouDiZhuState } from '@board-craft/core';
 import { DdzPhase, cardName, findAllPatterns, detectPattern, comparePatterns } from '@board-craft/core';
 
@@ -32,6 +32,27 @@ export const DouDiZhuBoard: React.FC<DouDiZhuBoardProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // 记牌器：计算剩余高牌
+  const memoryStr = useMemo(() => {
+    const remain = new Map<number, number>();
+    for (let r = 3; r <= 15; r++) remain.set(r, 4);
+    remain.set(16, 1); remain.set(17, 1);
+    for (const p of state.players) {
+      for (const c of p.hand) remain.set(c.rank, Math.max(0, (remain.get(c.rank) || 1) - 1));
+    }
+    // 底牌已揭示
+    if (state.phase !== DdzPhase.Bidding) {
+      for (const c of state.bottomCards) remain.set(c.rank, Math.max(0, (remain.get(c.rank) || 1) - 1));
+    }
+    const labels: Record<number, string> = { 14: 'A', 15: '2', 16: '小王', 17: '大王' };
+    const parts: string[] = [];
+    for (const r of [17, 16, 15, 14]) {
+      const rem = remain.get(r) ?? 0;
+      if (rem > 0) parts.push(`${labels[r]}×${rem}`);
+    }
+    return parts.join('　') || '无';
+  }, [state]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -134,6 +155,17 @@ export const DouDiZhuBoard: React.FC<DouDiZhuBoardProps> = ({
     <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative' }}>
       <canvas ref={canvasRef} style={{ display: 'block', cursor: isMyTurn ? 'pointer' : 'default' }}
         onClick={handleClick} />
+
+      {/* 记牌器 */}
+      <div style={{
+        position: 'absolute', top: '8px', left: '8px',
+        background: 'rgba(0,0,0,0.65)', color: '#f0d9b5',
+        padding: '6px 12px', borderRadius: '6px',
+        fontSize: '13px', fontWeight: 600,
+        letterSpacing: '1px',
+      }}>
+        {memoryStr}
+      </div>
 
       {/* 出牌按钮 */}
       {isMyTurn && (

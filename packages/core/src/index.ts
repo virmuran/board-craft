@@ -49,6 +49,18 @@ export { createGoAI } from './games/go/ai';
 export { BOARD_SIZE as GO_BOARD_SIZE } from './games/go/types';
 export type { GoState, Stone as GoStone } from './games/go/types';
 
+// Games — Othello
+export { othelloRules, getAllFlips as othelloGetAllFlips } from './games/othello/othello';
+export { createOthelloAI } from './games/othello/ai';
+export { BOARD_SIZE as OTHELLO_BOARD_SIZE } from './games/othello/types';
+export type { OthelloState, OthelloCell } from './games/othello/types';
+
+// Games — Mahjong
+export { MahjongGame } from './games/mahjong/game';
+export { createInitialState as createMahjongState, tileName, canSelfDrawWin, isWinningHand, sortHand } from './games/mahjong/engine';
+export { MahjongPhase } from './games/mahjong/types';
+export type { Tile, TileType, Meld, MeldType, ActionType, ActionRequest, ActionOption, MahjongState, MahjongPlayer, DiscardRecord } from './games/mahjong/types';
+
 // AI Bridge
 export { GTPBridge } from './ai/bridge';
 export type { EngineProcessConfig } from './ai/bridge';

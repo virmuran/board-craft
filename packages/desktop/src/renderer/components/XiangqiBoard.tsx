@@ -37,11 +37,29 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
     canvas.style.height = `${BOARD_H}px`;
     ctx.scale(dpr, dpr);
 
-    // 背景
-    ctx.fillStyle = '#F0D9B5';
+    // ═══ 棋盘底色（木质渐变）═══
+    const bgGrad = ctx.createLinearGradient(0, 0, BOARD_W, BOARD_H);
+    bgGrad.addColorStop(0, '#E8C87A');
+    bgGrad.addColorStop(0.3, '#DDB96A');
+    bgGrad.addColorStop(0.6, '#D4AE5E');
+    bgGrad.addColorStop(1, '#C8A050');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, BOARD_W, BOARD_H);
 
-    // 网格线
+    // 木质纹理（细微横纹）
+    ctx.globalAlpha = 0.06;
+    for (let i = 0; i < BOARD_H; i += 6) {
+      ctx.fillStyle = i % 12 === 0 ? '#000' : '#fff';
+      ctx.fillRect(0, i, BOARD_W, 1);
+    }
+    ctx.globalAlpha = 1;
+
+    // 外框
+    ctx.strokeStyle = '#5C3D2E';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(PADDING - 6, PADDING - 6, (XIANGQI_COLS - 1) * CELL_W + 12, (XIANGQI_ROWS - 1) * CELL_H + 12);
+
+    // ═══ 网格线 ═══
     ctx.strokeStyle = '#5C3D2E';
     ctx.lineWidth = 1;
 
@@ -57,17 +75,14 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
     // 竖线（河界断开）
     for (let c = 0; c < XIANGQI_COLS; c++) {
       const x = PADDING + c * CELL_W;
-      // 上半
       ctx.beginPath();
       ctx.moveTo(x, PADDING);
       ctx.lineTo(x, PADDING + 4 * CELL_H);
       ctx.stroke();
-      // 下半
       ctx.beginPath();
       ctx.moveTo(x, PADDING + 5 * CELL_H);
       ctx.lineTo(x, PADDING + 9 * CELL_H);
       ctx.stroke();
-      // 边线连起来
       if (c === 0 || c === XIANGQI_COLS - 1) {
         ctx.beginPath();
         ctx.moveTo(x, PADDING + 4 * CELL_H);
@@ -85,38 +100,56 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
       ctx.moveTo(x2, y1); ctx.lineTo(x1, y2);
       ctx.stroke();
     };
-    drawPalace(0); // 上方九宫
-    drawPalace(7); // 下方九宫
+    drawPalace(0);
+    drawPalace(7);
 
-    // 河界文字（翻转时交换楚河汉界位置）
+    // ═══ 河界文字 ═══
+    ctx.save();
     ctx.fillStyle = '#5C3D2E';
-    ctx.font = 'bold 20px "KaiTi", "楷体", serif';
+    ctx.font = 'bold 22px "KaiTi", "楷体", serif';
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     const riverY = PADDING + 4.5 * CELL_H;
-    const leftLabel = flipped ? '汉  界' : '楚  河';
-    const rightLabel = flipped ? '楚  河' : '汉  界';
-    ctx.fillText(leftLabel, PADDING + 2 * CELL_W, riverY);
-    ctx.fillText(rightLabel, PADDING + 6 * CELL_W, riverY);
+    ctx.fillText(flipped ? '汉  界' : '楚  河', PADDING + 2 * CELL_W, riverY);
+    ctx.fillText(flipped ? '楚  河' : '汉  界', PADDING + 6 * CELL_W, riverY);
+    ctx.restore();
 
-    // 坐标映射辅助：视觉坐标 → 棋盘坐标
     const toBoard = (vr: number, vc: number) => ({
       row: flipped ? 9 - vr : vr,
       col: flipped ? 8 - vc : vc,
     });
 
-    // 高亮选中位置
+    // ═══ 上一步高亮（放在棋子下面）═══
+    if (lastMove) {
+      for (const pos of [lastMove.from, lastMove.to]) {
+        const mr = flipped ? 9 - pos.row : pos.row;
+        const mc = flipped ? 8 - pos.col : pos.col;
+        const mx = PADDING + mc * CELL_W;
+        const my = PADDING + mr * CELL_H;
+        ctx.fillStyle = 'rgba(255, 200, 50, 0.20)';
+        ctx.fillRect(mx - CELL_W / 2, my - CELL_H / 2, CELL_W, CELL_H);
+      }
+    }
+
+    // ═══ 选中高亮 ═══
     if (selectedPos) {
       const sr = flipped ? 9 - selectedPos.row : selectedPos.row;
       const sc = flipped ? 8 - selectedPos.col : selectedPos.col;
       const sx = PADDING + sc * CELL_W;
       const sy = PADDING + sr * CELL_H;
-      ctx.fillStyle = 'rgba(0, 180, 0, 0.3)';
+
+      // 发光外圈
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 200, 0, 0.5)';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = 'rgba(0, 200, 50, 0.35)';
       ctx.beginPath();
       ctx.arc(sx, sy, PIECE_R + 4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
-    // 合法走法高亮
+    // ═══ 合法走法高亮 ═══
     for (const pos of validMoves) {
       const mr = flipped ? 9 - pos.row : pos.row;
       const mc = flipped ? 8 - pos.col : pos.col;
@@ -124,40 +157,31 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
       const my = PADDING + mr * CELL_H;
       const target = board[pos.row][pos.col];
       if (target) {
-        // 吃子：红色圈
-        ctx.strokeStyle = 'rgba(220, 50, 50, 0.6)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(220, 50, 50, 0.5)';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(mx, my, PIECE_R + 3, 0, Math.PI * 2);
+        ctx.arc(mx, my, PIECE_R + 4, 0, Math.PI * 2);
         ctx.stroke();
       } else {
-        // 走子：绿色点
-        ctx.fillStyle = 'rgba(0, 150, 0, 0.5)';
+        ctx.fillStyle = 'rgba(0, 150, 0, 0.45)';
         ctx.beginPath();
-        ctx.arc(mx, my, 6, 0, Math.PI * 2);
+        ctx.arc(mx, my, 7, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 上一步高亮
-    if (lastMove) {
-      for (const pos of [lastMove.from, lastMove.to]) {
-        const mr = flipped ? 9 - pos.row : pos.row;
-        const mc = flipped ? 8 - pos.col : pos.col;
-        const mx = PADDING + mc * CELL_W;
-        const my = PADDING + mr * CELL_H;
-        ctx.fillStyle = 'rgba(255, 200, 0, 0.25)';
-        ctx.fillRect(mx - CELL_W / 2, my - CELL_H / 2, CELL_W, CELL_H);
-      }
-    }
-
-    // 棋子
+    // ═══ 棋子 ═══
     for (let vr = 0; vr < XIANGQI_ROWS; vr++) {
       for (let vc = 0; vc < XIANGQI_COLS; vc++) {
         const { row, col } = toBoard(vr, vc);
         const piece = board[row][col];
         if (!piece) continue;
-        drawPiece(ctx, PADDING + vc * CELL_W, PADDING + vr * CELL_H, piece);
+
+        // 如果是上一步落子，添加微动效（外发光）
+        const isLastMovePos = !!(lastMove &&
+          lastMove.to.row === row && lastMove.to.col === col);
+
+        drawPiece(ctx, PADDING + vc * CELL_W, PADDING + vr * CELL_H, piece, isLastMovePos);
       }
     }
   }, [board, selectedPos, validMoves, lastMove, flipped]);
@@ -175,7 +199,6 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
     if (vr < 0 || vr >= XIANGQI_ROWS || vc < 0 || vc >= XIANGQI_COLS) return null;
     const cx = PADDING + vc * CELL_W, cy = PADDING + vr * CELL_H;
     if (Math.hypot(x - cx, y - cy) > CELL_W * 0.45) return null;
-    // 翻转时视觉坐标映射回棋盘坐标
     return {
       row: flipped ? 9 - vr : vr,
       col: flipped ? 8 - vc : vc,
@@ -189,47 +212,71 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
   }, [disabled, getCellFromClick, onCellClick]);
 
   return (
-    <canvas ref={canvasRef} style={{ cursor: disabled ? 'default' : 'pointer', borderRadius: '8px', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}
-      onClick={handleClick} />
+    <canvas ref={canvasRef} style={{
+      cursor: disabled ? 'default' : 'pointer',
+      borderRadius: '12px',
+      boxShadow: '0 6px 24px rgba(0,0,0,0.2)',
+    }} onClick={handleClick} />
   );
 };
 
-function drawPiece(ctx: CanvasRenderingContext2D, x: number, y: number, piece: XiangqiPiece) {
+function drawPiece(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number,
+  piece: XiangqiPiece,
+  isLastMovePos: boolean
+) {
   const r = PIECE_R;
   const isRed = piece.color === 'red';
 
+  // 外发光（上一步落子）
+  if (isLastMovePos) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 200, 50, 0.6)';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 200, 50, 0.1)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   // 阴影
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.25)';
-  ctx.shadowBlur = 3;
-  ctx.shadowOffsetX = 1;
-  ctx.shadowOffsetY = 1;
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 3;
 
-  // 底色
+  // 底色 + 渐变
+  const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.05, x, y, r);
+  grad.addColorStop(0, '#FFF8DC');
+  grad.addColorStop(0.6, '#F5DEB3');
+  grad.addColorStop(1, '#DEB887');
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#FAEBD7';
+  ctx.fillStyle = grad;
   ctx.fill();
   ctx.restore();
 
-  // 外圈
+  // 外圆（粗线）
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.strokeStyle = isRed ? '#c0392b' : '#2c3e50';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // 内圈
+  // 内圆（细线）
   ctx.beginPath();
-  ctx.arc(x, y, r - 4, 0, Math.PI * 2);
+  ctx.arc(x, y, r - 4.5, 0, Math.PI * 2);
   ctx.strokeStyle = isRed ? '#c0392b' : '#2c3e50';
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
   // 文字
   ctx.fillStyle = isRed ? '#c0392b' : '#2c3e50';
   const name = PIECE_NAMES[piece.type][piece.color];
-  ctx.font = `bold ${r * 1.1}px "KaiTi", "楷体", "Microsoft YaHei", serif`;
+  ctx.font = `bold ${r * 1.15}px "KaiTi", "楷体", "SimSun", "Microsoft YaHei", serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(name, x, y + 1);
