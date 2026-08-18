@@ -116,7 +116,7 @@ export const DouDiZhuBoard: React.FC<DouDiZhuBoardProps> = ({
     return () => ro.disconnect();
   }, [draw]);
 
-  // ═══ 点击检测：从右向左（叠牌修复） ═══
+  // ═══ 点击检测：从右向左（右侧牌绘制在最上层，用完整牌宽命中） ═══
   const getCardFromClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>): Card | null => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -130,13 +130,12 @@ export const DouDiZhuBoard: React.FC<DouDiZhuBoardProps> = ({
     const totalW = (hand.length - 1) * FAN_GAP + CARD_W;
     const startX = (w - totalW) / 2;
 
-    // 从右向左遍历，确保最上面的牌优先
+    // 从右向左遍历：右侧的牌后绘制、盖在左侧牌之上，
+    // 因此直接用每张牌自己的完整宽度 [cx, cx+CARD_W] 命中即可正确选中
+    // （点左半露出部分命中本牌，点重叠区命中覆盖其上的右边那张）
     for (let i = hand.length - 1; i >= 0; i--) {
       const cx = startX + i * FAN_GAP;
-      // 每张牌的可点击区域：自己的宽度，但不包括被下一张遮挡的部分
-      const clickRight = cx + CARD_W;
-      const clickLeft = i > 0 ? cx + FAN_GAP : cx; // 只暴露未被遮挡的部分
-      if (mx >= clickLeft && mx <= clickRight && my >= handY && my <= handY + CARD_H) {
+      if (mx >= cx && mx <= cx + CARD_W && my >= handY && my <= handY + CARD_H) {
         return hand[i];
       }
     }

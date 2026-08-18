@@ -390,13 +390,18 @@ const App: React.FC = () => {
     const all = findAllPatterns(hand);
     const lastPattern = ddzGame.state.lastPlay?.pattern ?? null;
     const valid = lastPattern ? all.filter(p => comparePatterns(p.pattern, lastPattern) > 0) : all;
-    if (valid.length === 0) { setHintCards([]); return; }
+    if (valid.length === 0) {
+      setHintCards([]);
+      setSelectedCards([]); // 无牌可出时清空选择
+      return;
+    }
     const best = valid.reduce((a, b) => {
       const ar = 'rank' in a.pattern ? (a.pattern as any).rank : (a.pattern as any).fromRank;
       const br = 'rank' in b.pattern ? (b.pattern as any).rank : (b.pattern as any).fromRank;
       return ar < br ? a : b;
     });
     setHintCards(best.cards);
+    setSelectedCards(best.cards); // 提示后直接选中，点「出牌」即可
   }, [ddzGame]);
 
   useEffect(() => {
